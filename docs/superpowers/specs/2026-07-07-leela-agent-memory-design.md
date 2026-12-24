@@ -170,7 +170,7 @@ When a skill has `confidence >= 0.8`, `useCount >= 3`, and `source !== "promoted
 - If `autoPromoteSkills` is true, append it to the first available instruction file under `## Memento Skills`, then mark it `source: "promoted"` and `approved: true` in the registry.
 - If `autoPromoteSkills` is false, log a suggestion at `info` level so the user sees it and can manually add it.
 
-Promotion writes use the same file-selection order as `discoverPatterns`: `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.github/copilot-instructions.md`. If none exist, do nothing.
+Promotion writes use the same file-selection order as `discoverPatterns`: `AGENTS.md`, `ASSISTANT.md`, `.cursorrules`, `.github/copilot-instructions.md`. If none exist, do nothing.
 
 ## Data Flow
 

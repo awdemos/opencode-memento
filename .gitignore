@@ -4,5 +4,5 @@ dist/
 .DS_Store
 bun.lock
 .desloppify/
-.claude/
+.assistant/
 .omo/

@@ -171,7 +171,7 @@ With `enableSkillMemory` set to true, the plugin keeps a registry of reusable pr
 - Propose skills by reflecting on recent sessions for repeated TODOs, recurring errors, and normative statements such as "always", "never", or "should".
 - Accept manually seeded skills from the `skills` array in `.opencode/session-context.json`.
 - Inject relevant skills into compaction under a `### Memento Skills` heading.
-- Promote stable skills into your project instruction file (`AGENTS.md`, `CLAUDE.md`, and similar) once they reach high confidence and repeated use.
+- Promote stable skills into your project instruction file (`AGENTS.md`, `ASSISTANT.md`, and similar) once they reach high confidence and repeated use.
 
 ```json
 {
