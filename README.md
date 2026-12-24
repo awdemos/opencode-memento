@@ -1,163 +1,105 @@
-# opencode-memento — OpenCode Plugin for Persistent Project Context & Session Memory
+# opencode-memento
 
-> **opencode-memento** is an OpenCode plugin that preserves project context across sessions. It injects relevant prior work into compaction using SQLite search, optional semantic vector retrieval, and pattern discovery from your session history.
+An OpenCode plugin that keeps project context alive across sessions. It reads your local OpenCode database and injects a summary of prior work into compaction, which is OpenCode's step of summarizing and shrinking a long session's history so it fits in the model's context window.
 
-> **Disclaimer**: This plugin is not affiliated with, endorsed by, or officially supported by OpenCode. It is a third-party community plugin.
+This plugin is not affiliated with, endorsed by, or officially supported by OpenCode. It is a third-party community plugin.
 
-## Features
+## What it does
 
-- **Project-aware context injection** - Detects active projects and injects relevant prior session context into compaction.
-- **SQLite-driven search (default)** - Queries your local OpenCode database for recent sessions, errors, TODOs, decisions, and file changes.
-- **Semantic vector search (optional)** - Uses [rag-params-finder](https://github.com/neomatrix369/rag-params-finder) for conceptually related matches, with automatic fallback to SQLite.
-- **Pattern discovery** - Surfaces recurring commands, conventions, boundaries, and anti-patterns from prior work.
-- **Skill memory (experimental)** - Proposes reusable project skills from your session history, lets you seed them manually, and can promote stable skills to your project instruction files.
-- **Custom context** - Inject static project notes and per-project configuration via `.opencode/session-context.json`.
+- Detects projects with meaningful session history and injects relevant prior context when a session is compacted.
+- Searches your local OpenCode SQLite database (an embedded local database) for recent sessions, errors, TODO/FIXME comments, decisions, and file changes.
+- Optionally delegates search to an external vector retrieval service for conceptually related matches, falling back to SQLite when that service is unreachable.
+- Surfaces recurring commands, conventions, boundaries, and anti-patterns found in prior work.
+- Experimental skill memory: proposes reusable project skills from session history, lets you seed them by hand, and can promote stable ones into your instruction files.
+- Injects static project notes from `.opencode/session-context.json`.
 
-## Why?
+## Why
 
-OpenCode sessions can lose context when compacted, especially on projects with extensive prior work. This plugin:
+Long sessions lose detail when they are compacted, especially on projects with a lot of prior work. This plugin:
 
-1. **Detects high-activity projects** - Identifies projects with significant session history
-2. **Searches prior sessions** - Finds relevant past conversations matching current context
-3. **Injects into compaction** - Ensures critical project knowledge survives session compaction
+1. Detects high-activity projects.
+2. Searches prior sessions for material that matches the current context.
+3. Injects it into the compaction step so the knowledge survives.
 
-> ⚠️ **Experimental**: This plugin uses the `experimental.session.compacting` hook. The hook's behavior may change in future OpenCode versions. The plugin logs a warning on startup.
+The plugin uses the `experimental.session.compacting` hook. That hook may change in future OpenCode versions, and the plugin logs a warning on startup.
 
-## How It Works
-
-### Default Mode (SQLite)
+## How it works
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    Session Created                       │
-└────────────────────────┬────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────┐
-│  Plugin checks: How many prior sessions on this project?│
-└────────────────────────┬────────────────────────────────┘
-                          │
-            ┌─────────────┴─────────────┐
-            │                           │
-      < minSessions               >= minSessions
-            │                           │
-            ▼                           ▼
-       No injection         ┌──────────────────────┐
-                            │  Search recent       │
-                            │  sessions for        │
-                            │  relevant context    │
-                            └──────────┬───────────┘
-                                       │
-                                       ▼
-                            ┌──────────────────────┐
-                            │  On compaction:      │
-                            │  Inject discovered   │
-                            │  context + custom    │
-                            └──────────────────────┘
+Session created
+      |
+      v
+Count prior sessions for this project
+      |
+      +-- below minSessions --> no injection
+      |
+      +-- at or above minSessions
+              |
+              v
+          Search prior sessions (SQLite LIKE, or vector search if enabled)
+              |
+              v
+          On compaction: inject recent sessions, errors, TODOs,
+          decisions, file changes, patterns, custom context
 ```
 
-### Vector Search Mode (Recommended)
+With vector search enabled, the first compaction after you turn it on extracts message parts, TODOs, errors, decisions, and file changes from the OpenCode database and indexes them into the retrieval service. Later compactions query that service instead of running `LIKE` queries. If the service is unavailable, the plugin falls back to SQLite.
 
-When `enableVectorSearch` is enabled, the plugin uses **semantic search** instead of SQLite `LIKE` queries:
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                    Session Created                       │
-└────────────────────────┬────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────┐
-│  First compaction: Extract & index all prior sessions   │
-│  into vector store (rag-params-finder)                  │
-└────────────────────────┬────────────────────────────────┘
-                          │
-                          ▼
-┌─────────────────────────────────────────────────────────┐
-│  On each compaction:                                    │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐   │
-│  │  "errors"   │  │   "todos"   │  │ "decisions" │   │
-│  │  semantic   │  │  semantic   │  │  semantic   │   │
-│  │   search    │  │   search    │  │   search    │   │
-│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘   │
-│         │                │                │           │
-│         └────────────────┴────────────────┘           │
-│                          │                            │
-│                          ▼                            │
-│              ┌─────────────────────┐                  │
-│              │  Inject top results │                  │
-│              │   into compaction   │                  │
-│              └─────────────────────┘                  │
-└─────────────────────────────────────────────────────────┘
-```
-
-**Why semantic search?** Instead of matching exact keywords, it finds conceptually related content. A query like "authentication problem" will find sessions about "JWT token failure" or "login bug" even if those exact words weren't used.
+The reason to use vector search is matching: a query about an "authentication problem" can surface a session about a "JWT (JSON Web Token) failure" even when the words do not overlap.
 
 ## Installation
 
-### Option 1: npm (Recommended)
-
-Once published, install directly:
-
-```json
-{
-  "plugin": ["opencode-memento"]
-}
-```
-
-Or with version pinning:
-
-```json
-{
-  "plugin": ["opencode-memento@1.0.0"]
-}
-```
-
-### Option 2: Local Development
-
-Clone this repo and reference it with an absolute path:
-
-```json
-{
-  "plugin": ["/path/to/opencode-memento"]
-}
-```
-
-> **Note**: Use an absolute path (e.g., `/Users/you/code/opencode-memento`), not a relative path like `./opencode-memento`. Relative paths resolve from the config file location (`~/.config/opencode/`), not your home directory.
-
-### Option 3: file:// URL
-
-Alternatively, use the `file://` protocol:
-
-```json
-{
-  "plugin": ["file:///Users/you/code/opencode-memento"]
-}
-```
-
-## Verifying Installation
-
-After adding the plugin, restart OpenCode and check the startup logs:
+The package is not published to npm yet, so install from a local checkout.
 
 ```bash
-# Check if the plugin loaded
+git clone https://github.com/awdemos/opencode-memento.git
+cd opencode-memento
+bun install
+bun run build
+```
+
+Then point OpenCode at the checkout with an absolute path in your OpenCode config:
+
+```json
+{
+  "plugin": ["/absolute/path/to/opencode-memento"]
+}
+```
+
+A `file://` URL works too:
+
+```json
+{
+  "plugin": ["file:///absolute/path/to/opencode-memento"]
+}
+```
+
+Use an absolute path. Relative paths resolve from the config file location (`~/.config/opencode/`), not from your home directory.
+
+## Verifying installation
+
+Restart OpenCode and check the logs:
+
+```bash
 cat ~/.local/share/opencode/log/*.log | grep -i memento
 ```
 
-You should see:
+You should see lines similar to:
+
 ```
 service=plugin path=opencode-memento loading plugin
 service=opencode-memento hook=experimental.session.compacting Using experimental session.compacting hook
 ```
 
-If you see an error like `Cannot find module`, verify your config:
+If you see `Cannot find module`, check the plugin entry in your config:
 
 ```bash
 cat ~/.config/opencode/opencode.json | grep -A2 plugin
 ```
 
-## Configuration (Optional)
+## Configuration
 
-Create `.opencode/session-context.json` in your project root to customize behavior:
+Create `.opencode/session-context.json` in your project root. The sample below lists only a few common options; the table afterwards is the full reference.
 
 ```json
 {
@@ -172,8 +114,6 @@ Create `.opencode/session-context.json` in your project root to customize behavi
 }
 ```
 
-### Options
-
 | Option | Default | Description |
 |--------|---------|-------------|
 | `minSessions` | `5` | Minimum sessions before context injection activates |
@@ -181,8 +121,8 @@ Create `.opencode/session-context.json` in your project root to customize behavi
 | `maxPatterns` | `12` | Max AGENTS.md patterns to inject (token budget) |
 | `maxCustomContextLines` | `20` | Max custom context lines to inject |
 | `customContext` | `[]` | Static context lines to always include |
-| `dbPath` | `~/.local/share/opencode/opencode.db` | Path to OpenCode SQLite database |
-| `enableErrorPatterns` | `true` | Extract error/failure patterns from session messages |
+| `dbPath` | `~/.local/share/opencode/opencode.db` | Path to the OpenCode SQLite database |
+| `enableErrorPatterns` | `true` | Extract error and failure patterns from session messages |
 | `enableTodos` | `true` | Extract TODO/FIXME items from session messages |
 | `enableDecisions` | `true` | Extract architectural decisions from session messages |
 | `enableFileChanges` | `true` | Show recent file change summaries |
@@ -190,8 +130,8 @@ Create `.opencode/session-context.json` in your project root to customize behavi
 | `maxTodos` | `5` | Max TODO items to include |
 | `maxDecisions` | `5` | Max decisions to include |
 | `maxFileChanges` | `3` | Max file change summaries to include |
-| `enableVectorSearch` | `false` | Enable semantic search via rag-params-finder |
-| `vectorSearchUrl` | `http://localhost:8001` | URL of the rag-params-finder API |
+| `enableVectorSearch` | `false` | Use an external vector retrieval service for search |
+| `vectorSearchUrl` | `http://localhost:8001` | URL of that service |
 | `enableSkillMemory` | `false` | Enable the skill-memory subsystem |
 | `maxSkills` | `5` | Max skills to inject into compaction |
 | `skillConfidenceThreshold` | `0.3` | Minimum relevance score for a skill to be injected |
@@ -199,31 +139,13 @@ Create `.opencode/session-context.json` in your project root to customize behavi
 | `skills` | `[]` | Manually seeded skills |
 | `maxReflectionCandidates` | `3` | Max unapproved reflection candidates per session |
 
-**Note**: The `dbPath` supports `~` expansion. Adjust for your OS or custom OpenCode config location.
+`dbPath` supports `~` expansion, so adjust it for your operating system or a custom OpenCode config location.
 
-## Vector Search Setup (Optional but Recommended)
+## Vector search setup
 
-For semantic search instead of keyword matching, run [rag-params-finder](https://github.com/neomatrix369/rag-params-finder) alongside OpenCode:
+Vector search is handled by [rag-params-finder](https://github.com/neomatrix369/rag-params-finder), an external retrieval service that stores session chunks and answers semantic queries. This repository does not install or run it for you, and the setup steps live in that project's own documentation, so follow it there rather than commands copied into this README. You will need whatever it requires (a Python environment, a container runtime, and a MongoDB instance with vector search support) before it can serve requests.
 
-### 1. Start rag-params-finder
-
-```bash
-git clone https://github.com/neomatrix369/rag-params-finder.git
-cd rag-params-finder
-
-# Start MongoDB with vector search support
-docker compose up -d
-
-# Install dependencies
-uv pip install -e ".[dev]"
-
-# Start the API server
-uvicorn server.main:app --reload --port 8001
-```
-
-### 2. Enable vector search in memento
-
-Add to your `.opencode/session-context.json`:
+Once it is running, point the plugin at it:
 
 ```json
 {
@@ -232,38 +154,24 @@ Add to your `.opencode/session-context.json`:
 }
 ```
 
-### 3. How it works
+The plugin indexes sessions through `POST /sessions/index` and tracks which sessions are already indexed so it does not re-index them. Each later compaction queries the service for errors, TODOs, and decisions, deduplicates the results, and ranks them by relevance score. If the request fails, it falls back to SQLite `LIKE` queries.
 
-On the **first compaction** after enabling:
-- Extracts all message parts, TODOs, errors, decisions, and file changes from your OpenCode SQLite database
-- Chunks and indexes them into the vector store via `POST /sessions/index`
-- Tracks which sessions are already indexed to avoid re-indexing
+| | SQLite (default) | Vector search |
+|---|---|---|
+| Matching | Exact keyword (`LIKE '%error%'`) | Semantic |
+| Query "auth bug" | Matches only "auth" or "bug" | Can match "JWT failure", "login issue", "token problem" |
+| Cost | Local database read | Network round trip per query |
+| Requires | Nothing extra | A running retrieval service |
+| Fallback | Not applicable | Falls back to SQLite on failure |
 
-On **each subsequent compaction**:
-- Queries the vector store with semantic search for errors, TODOs, and decisions
-- Falls back to SQLite `LIKE` queries if the vector search is unavailable
-- Results are deduplicated and ranked by relevance score
+## Skill memory (experimental)
 
-### Vector Search vs SQLite
+With `enableSkillMemory` set to true, the plugin keeps a registry of reusable project skills in `.opencode/memento-skills.json`. It can:
 
-| Feature | SQLite (Default) | Vector Search |
-|---------|-----------------|---------------|
-| Matching | Exact keyword (`LIKE '%error%'`) | Semantic (conceptually related) |
-| Find "auth bug" | Only matches "auth" or "bug" | Finds "JWT failure", "login issue", "token problem" |
-| Speed | Fast (local DB) | Network round-trip (~50-200ms) |
-| Requires | Nothing | rag-params-finder + MongoDB |
-| Fallback | N/A | Automatically falls back to SQLite if vector search fails |
-
-## Skill Memory (Experimental)
-
-When `enableSkillMemory` is true, the plugin maintains a local registry of reusable project skills at `.opencode/memento-skills.json`. It can:
-
-- **Propose skills automatically** by reflecting on recent sessions for repeated TODOs, recurring errors, and explicit normative statements ("always", "never", "should").
-- **Seed skills manually** through the `skills` array in `.opencode/session-context.json`.
-- **Inject relevant skills** into compaction context under `### Memento Skills`.
-- **Promote stable skills** to your project's instruction file (`AGENTS.md`, `CLAUDE.md`, etc.) when they reach high confidence and repeated use.
-
-Enable it:
+- Propose skills by reflecting on recent sessions for repeated TODOs, recurring errors, and normative statements such as "always", "never", or "should".
+- Accept manually seeded skills from the `skills` array in `.opencode/session-context.json`.
+- Inject relevant skills into compaction under a `### Memento Skills` heading.
+- Promote stable skills into your project instruction file (`AGENTS.md`, `CLAUDE.md`, and similar) once they reach high confidence and repeated use.
 
 ```json
 {
@@ -273,39 +181,34 @@ Enable it:
 }
 ```
 
-Proposed skills are labeled `[Proposed]` until you approve them by editing the registry.
+Proposed skills are marked `[Proposed]` until you approve them by editing the registry.
 
-## Example Output
+## Example output
 
-When a session is compacted, the plugin injects context like:
+Illustrative only; the exact wording and ordering are not a stable contract.
 
 ```markdown
 ## Session Context (from opencode-memento)
 
 ### Recent Sessions
 - ses_abc123 (Feb 22): Implemented JWT auth middleware
-- ses_def456 (Feb 21): Refactored API error handling  
+- ses_def456 (Feb 21): Refactored API error handling
 - ses_ghi789 (Feb 20): Added rate limiting to endpoints
 
 ### Known Issues & Errors
 - Type error in auth.ts: Argument of type 'string' is not assignable to parameter of type 'number' [JWT Auth] (Feb 22)
-- npm test failing on Windows due to path separators [Testing] (Feb 21)
 
 ### Outstanding TODOs
 - TODO: Add refresh token rotation strategy [JWT Auth] (Feb 22)
-- FIXME: Handle edge case where user has no roles [Refactor] (Feb 21)
 
 ### Recent Decisions
 - Decided to use httpOnly cookies instead of localStorage for token storage [JWT Auth] (Feb 22)
-- Going with zod for input validation instead of joi [API Refactor] (Feb 21)
 
 ### Recent File Changes
 - +450/-120 in 8 files [JWT Auth] (Feb 22)
-- +200/-80 in 5 files [API Refactor] (Feb 21)
 
 ### Key Patterns from Prior Work
 - [Command] Test all: `npm test`
-- [Command] Typecheck: `npm run typecheck`
 - [Convention] Use TypeScript for all new files
 - [Boundary: Never] Commit secrets or `.env` files
 - [Anti-Pattern] Using `any` instead of proper types
@@ -315,45 +218,36 @@ When a session is compacted, the plugin injects context like:
 - Never commit .env files
 ```
 
-## Architecture
+## Source layout
 
-```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│   OpenCode      │────▶│  opencode-memento │────▶│  SQLite DB      │
-│   (client)      │     │    (plugin)       │     │  (~/.local/...) │
-└─────────────────┘     └────────┬─────────┘     └─────────────────┘
-                                 │
-                    ┌────────────┴────────────┐
-                    │                         │
-                    ▼                         ▼
-         ┌─────────────────┐      ┌──────────────────┐
-         │  SQLite Queries │      │  Vector Search   │
-         │  (LIKE matching)│      │  (semantic)      │
-         │                 │      │                  │
-         │  getErrors()    │      │  querySessions() │
-         │  getTodos()     │      │  indexSession()  │
-         │  getDecisions() │      │                  │
-         └─────────────────┘      └────────┬─────────┘
-                                           │
-                                           ▼
-                                 ┌──────────────────┐
-                                 │ rag-params-finder│
-                                 │   (FastAPI)      │
-                                 │                  │
-                                 │  MongoDB Atlas   │
-                                 │  + $vectorSearch │
-                                 └──────────────────┘
-```
+- `src/index.ts` and `src/plugin.ts`: plugin entry point and hook wiring.
+- `src/db.ts`: SQLite queries against the OpenCode database.
+- `src/indexer.ts` and `src/vector-client.ts`: chunking, indexing, and vector search client.
+- `src/patterns.ts`: command, convention, boundary, and anti-pattern extraction.
+- `src/config.ts`: reads `.opencode/session-context.json`.
+- `src/skills/`: registry, reflection, injection, and types for skill memory.
+
+## Design docs
+
+- [Design spec](docs/superpowers/specs/2026-07-07-leela-agent-memory-design.md)
+- [Implementation plan](docs/superpowers/plans/2026-07-07-leela-agent-memory-implementation-plan.md)
 
 ## Development
+
+Prerequisites: Bun, and an OpenCode install to test against. The repository does not pin a minimum OpenCode version, so expect to adjust if the `experimental.session.compacting` hook has changed.
 
 ```bash
 bun install
 bun run build
 bun run typecheck
+bun test
 ```
 
+`bun run dev` runs the plugin in watch mode.
+
 ## Publishing
+
+Publishing requires npm credentials and publish rights for the package name. It is not done from this README's audience's perspective yet:
 
 ```bash
 bun run build
@@ -362,13 +256,8 @@ npm publish
 
 ## Contributing
 
-PRs welcome! Feel free to open issues or submit pull requests.
+Open an issue or submit a pull request.
 
 ## License
 
 MIT
-
-## Links
-
-- [GitHub](https://github.com/awdemos/opencode-memento)
-- [npm](https://www.npmjs.com/package/opencode-memento)
