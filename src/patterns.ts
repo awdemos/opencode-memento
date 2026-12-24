@@ -55,7 +55,7 @@ export async function discoverPatterns(
 
   const instructionPaths = [
     `${projectPath}/AGENTS.md`,
-    `${projectPath}/CLAUDE.md`,
+    `${projectPath}/ASSISTANT.md`,
     `${projectPath}/.cursorrules`,
     `${projectPath}/.github/copilot-instructions.md`,
   ]

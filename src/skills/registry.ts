@@ -13,7 +13,7 @@ export const SKILL_SECTION_HEADING = "## Memento Skills"
 
 const INSTRUCTION_FILE_CANDIDATES = [
   "AGENTS.md",
-  "CLAUDE.md",
+  "ASSISTANT.md",
   ".cursorrules",
   ".github/copilot-instructions.md",
 ]

@@ -374,7 +374,7 @@ export const SKILL_SECTION_HEADING = "## Memento Skills"
 
 const INSTRUCTION_FILE_CANDIDATES = [
   "AGENTS.md",
-  "CLAUDE.md",
+  "ASSISTANT.md",
   ".cursorrules",
   ".github/copilot-instructions.md",
 ]
@@ -1332,7 +1332,7 @@ When `enableSkillMemory` is true, the plugin maintains a local registry of reusa
 - **Propose skills automatically** by reflecting on recent sessions for repeated TODOs, recurring errors, and explicit normative statements ("always", "never", "should").
 - **Seed skills manually** through the `skills` array in `.opencode/session-context.json`.
 - **Inject relevant skills** into compaction context under `### Memento Skills`.
-- **Promote stable skills** to your project's instruction file (`AGENTS.md`, `CLAUDE.md`, etc.) when they reach high confidence and repeated use.
+- **Promote stable skills** to your project's instruction file (`AGENTS.md`, `ASSISTANT.md`, etc.) when they reach high confidence and repeated use.
 
 Enable it:
 
