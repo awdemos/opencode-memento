@@ -1,12 +1,5 @@
 # opencode-memento
 
-<!-- product-intro-video -->
-<a href="https://github.com/awdemos/opencode-memento/releases/download/intro-video/awdemos-opencode-memento-intro.mp4?v=3"><img src="https://github.com/awdemos/opencode-memento/releases/download/intro-video/awdemos-opencode-memento-preview.gif?v=3" alt="OpenCode Memento intro video preview (click for full video with sound)" width="100%"></a>
-
-<p align="center"><a href="https://github.com/awdemos/opencode-memento/releases/download/intro-video/awdemos-opencode-memento-intro.mp4?v=3">Watch or download the intro video with sound (MP4)</a> | <a href="https://github.com/awdemos/opencode-memento/releases/download/intro-video/awdemos-opencode-memento-poster.jpg?v=3">Poster image</a></p>
-<!-- /product-intro-video -->
-
-
 An OpenCode plugin that keeps project context alive across sessions. It reads your local OpenCode database and injects a summary of prior work into compaction, which is OpenCode's step of summarizing and shrinking a long session's history so it fits in the model's context window.
 
 This plugin is not affiliated with, endorsed by, or officially supported by OpenCode. It is a third-party community plugin.
