@@ -32,9 +32,9 @@ describe("discoverPatterns", () => {
     rmSync(tmpDir, { recursive: true, force: true })
   })
 
-  it("should fall back to CLAUDE.md when AGENTS.md is missing", async () => {
+  it("should fall back to ASSISTANT.md when AGENTS.md is missing", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "memento-test-"))
-    writeFileSync(join(tmpDir, "CLAUDE.md"), "## Conventions\n- Prefer functional components\n")
+    writeFileSync(join(tmpDir, "ASSISTANT.md"), "## Conventions\n- Prefer functional components\n")
     const patterns = await discoverPatterns(tmpDir, defaultConfig)
     expect(patterns.some((p) => p.includes("functional components"))).toBe(true)
     rmSync(tmpDir, { recursive: true, force: true })
