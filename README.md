@@ -1,5 +1,7 @@
 # opencode-memento
 
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/awdemos)
+
 An OpenCode plugin that keeps project context alive across sessions. It reads your local OpenCode database and injects a summary of prior work into compaction, which is OpenCode's step of summarizing and shrinking a long session's history so it fits in the model's context window.
 
 This plugin is not affiliated with, endorsed by, or officially supported by OpenCode. It is a third-party community plugin.
